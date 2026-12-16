@@ -166,8 +166,8 @@ function CrmWorkspace() {
 
   if (!authReady) {
     return (
-      <div className="min-h-screen bg-slate-50 flex items-center justify-center">
-        <div className="text-sm text-slate-500">Loading workspace...</div>
+      <div className="min-h-screen bg-spatial-canvas flex items-center justify-center">
+        <div className="text-sm text-slate-400 font-mono">Loading workspace...</div>
       </div>
     );
   }
@@ -203,16 +203,16 @@ function CrmWorkspace() {
   const openTaskCount = tasks.filter((t) => t.status === 'Open').length;
 
   const sidebarContent = (
-    <div className="h-full flex flex-col bg-white border-r border-slate-200 w-[248px]">
-      <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
-        <span className="font-display text-base font-bold tracking-tight text-slate-900 whitespace-nowrap shrink-0">
-          Harborline CRM
+    <div className="h-full flex flex-col bg-[#080C15]/95 backdrop-blur-xl border-r border-slate-800/80 w-[252px]">
+      <div className="px-5 py-4 border-b border-slate-800/80 flex items-center justify-between">
+        <span className="font-display text-base font-bold tracking-tight text-white whitespace-nowrap shrink-0">
+          KME CRM
         </span>
         <button
           type="button"
           onClick={() => setMobileMenuOpen(false)}
           aria-label="Close navigation menu"
-          className="lg:hidden p-1.5 text-slate-500 hover:text-slate-900 rounded-md cursor-pointer"
+          className="lg:hidden p-1.5 text-slate-400 hover:text-white rounded-md cursor-pointer"
         >
           <X className="w-4 h-4" />
         </button>
@@ -242,18 +242,18 @@ function CrmWorkspace() {
               }}
               className={`w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-sm font-medium transition-colors cursor-pointer ${
                 active
-                  ? 'bg-slate-900 text-white'
-                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+                  ? 'bg-sky-400/15 text-sky-300 border border-sky-400/35 shadow-[inset_0_1px_0_0_rgba(56,189,248,0.18)]'
+                  : 'text-slate-400 border border-transparent hover:text-slate-100 hover:bg-slate-800/50'
               }`}
             >
               <span className="flex items-center gap-2.5 whitespace-nowrap">
-                <Icon className="w-4 h-4 shrink-0" />
+                <Icon className={`w-4 h-4 shrink-0 ${active ? 'text-sky-400' : ''}`} />
                 <span>{item.label}</span>
               </span>
               {count !== null && (
                 <span
                   className={`font-mono text-xs tabular-nums ${
-                    active ? 'text-slate-300' : 'text-slate-400'
+                    active ? 'text-sky-300' : 'text-slate-500'
                   }`}
                 >
                   {count}
@@ -264,27 +264,27 @@ function CrmWorkspace() {
         })}
       </nav>
 
-      <div className="p-3 border-t border-slate-200 space-y-1">
+      <div className="p-3 border-t border-slate-800/80 space-y-1">
         <button
           type="button"
           onClick={() => {
             setSettingsOpen(true);
             setMobileMenuOpen(false);
           }}
-          className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors cursor-pointer"
+          className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm font-medium text-slate-300 hover:text-white hover:bg-slate-800/60 transition-colors cursor-pointer"
         >
-          <Settings className="w-4 h-4 shrink-0" />
+          <Settings className="w-4 h-4 shrink-0 text-slate-400" />
           <span className="truncate">{profile.companyName}</span>
         </button>
 
         <div className="px-3 py-2 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-7 h-7 rounded-md bg-slate-100 border border-slate-200 flex items-center justify-center font-display text-xs font-semibold text-slate-700 shrink-0">
+            <div className="w-7 h-7 rounded-md bg-slate-800 border border-slate-700 flex items-center justify-center font-display text-xs font-semibold text-sky-300 shrink-0">
               {getInitials(profile.displayName)}
             </div>
             <div className="min-w-0">
-              <p className="text-xs font-medium text-slate-900 truncate">{profile.displayName}</p>
-              <p className="text-[11px] text-slate-500 truncate">{user.email}</p>
+              <p className="text-xs font-medium text-slate-100 truncate">{profile.displayName}</p>
+              <p className="text-[11px] text-slate-400 truncate">{user.email}</p>
             </div>
           </div>
           <button
@@ -292,7 +292,7 @@ function CrmWorkspace() {
             onClick={() => void signOutUser()}
             title="Sign out"
             aria-label="Sign out"
-            className="p-1.5 text-slate-400 hover:text-slate-900 rounded-md hover:bg-slate-100 shrink-0 cursor-pointer"
+            className="p-1.5 text-slate-400 hover:text-white rounded-md hover:bg-slate-800 shrink-0 cursor-pointer"
           >
             <LogOut className="w-4 h-4" />
           </button>
@@ -302,13 +302,13 @@ function CrmWorkspace() {
   );
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 flex">
+    <div className="min-h-screen bg-spatial-canvas text-slate-100 flex">
       {/* Desktop Sidebar */}
       <aside className="hidden lg:block shrink-0 sticky top-0 h-screen">{sidebarContent}</aside>
 
       {/* Mobile Drawer */}
       {mobileMenuOpen && (
-        <div className="fixed inset-0 z-50 lg:hidden flex bg-slate-950/40">
+        <div className="fixed inset-0 z-50 lg:hidden flex bg-black/70 backdrop-blur-xs">
           <aside className="h-full">{sidebarContent}</aside>
           <div className="flex-1" onClick={() => setMobileMenuOpen(false)} />
         </div>
@@ -316,22 +316,22 @@ function CrmWorkspace() {
 
       {/* Main Content Area */}
       <div className="flex-1 min-w-0 flex flex-col">
-        <header className="sticky top-0 z-30 bg-white border-b border-slate-200 px-6 py-3.5 flex items-center justify-between gap-8">
+        <header className="sticky top-0 z-30 bg-[#080C15]/85 backdrop-blur-xl border-b border-slate-800/80 px-6 py-3.5 flex items-center justify-between gap-8">
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
               onClick={() => setMobileMenuOpen(true)}
               aria-label="Open navigation menu"
-              className="lg:hidden p-2 -ml-2 text-slate-600 hover:text-slate-900 rounded-lg hover:bg-slate-100 cursor-pointer"
+              className="lg:hidden p-2 -ml-2 text-slate-300 hover:text-white rounded-lg hover:bg-slate-800/60 cursor-pointer"
             >
               <Menu className="w-5 h-5" />
             </button>
             <div className="flex items-center gap-2 text-sm min-w-0">
-              <span className="text-slate-400 whitespace-nowrap truncate max-w-[140px]">
+              <span className="text-slate-400 whitespace-nowrap truncate max-w-[160px]">
                 {profile.companyName}
               </span>
-              <span className="text-slate-300">/</span>
-              <h1 className="font-display font-semibold text-slate-900 whitespace-nowrap">
+              <span className="text-slate-600">/</span>
+              <h1 className="font-display font-semibold text-white whitespace-nowrap">
                 {currentViewLabel}
               </h1>
             </div>
@@ -340,7 +340,7 @@ function CrmWorkspace() {
           <button
             type="button"
             onClick={handlePrimaryCreate}
-            className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-blue-700 rounded-lg hover:bg-blue-800 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-slate-950 bg-sky-400 rounded-lg hover:bg-sky-300 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
             <Plus className="w-3.5 h-3.5" />
             <span>{primaryCreateLabel}</span>

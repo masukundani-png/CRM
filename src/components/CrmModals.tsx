@@ -52,22 +52,22 @@ function ModalShell({ title, subtitle, onClose, children }: ModalShellProps) {
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-slate-950/40 flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-center justify-center p-4"
       role="dialog"
       aria-modal="true"
       aria-label={title}
     >
-      <div className="bg-white border border-slate-200 rounded-xl w-full max-w-lg max-h-[90vh] flex flex-col overflow-hidden">
-        <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between gap-4">
+      <div className="bg-[#0B111E] border border-slate-700/80 shadow-[inset_0_1px_0_0_rgba(255,255,255,0.06)] rounded-xl w-full max-w-lg max-h-[90vh] flex flex-col overflow-hidden">
+        <div className="px-6 py-4 border-b border-slate-800 flex items-center justify-between gap-4">
           <div>
-            <h2 className="font-display text-base font-semibold text-slate-900">{title}</h2>
-            {subtitle && <p className="text-xs text-slate-500 mt-0.5">{subtitle}</p>}
+            <h2 className="font-display text-base font-semibold text-white">{title}</h2>
+            {subtitle && <p className="text-xs text-slate-400 mt-0.5">{subtitle}</p>}
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close dialog"
-            className="p-2 text-slate-500 hover:text-slate-900 rounded-lg hover:bg-slate-100 transition-colors cursor-pointer"
+            className="p-2 text-slate-400 hover:text-white rounded-lg hover:bg-slate-800 transition-colors cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
@@ -79,8 +79,12 @@ function ModalShell({ title, subtitle, onClose, children }: ModalShellProps) {
 }
 
 const inputCls =
-  'w-full px-3 py-2 text-sm text-slate-900 bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-blue-700 focus:ring-1 focus:ring-blue-700';
-const labelCls = 'block text-xs font-medium text-slate-700 mb-1.5';
+  'w-full px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500 bg-[#060910] border border-slate-700/80 rounded-lg focus:outline-none focus:border-sky-400 focus:ring-1 focus:ring-sky-400';
+const labelCls = 'block text-xs font-medium text-slate-300 mb-1.5';
+const cancelBtnCls =
+  'px-4 py-2 text-sm font-medium text-slate-200 bg-slate-800/80 border border-slate-700 rounded-lg hover:bg-slate-800 cursor-pointer';
+const submitBtnCls =
+  'px-4 py-2 text-sm font-semibold text-slate-950 bg-sky-400 rounded-lg hover:bg-sky-300 disabled:opacity-60 cursor-pointer';
 
 // Company Modal
 export function CompanyModal({
@@ -234,18 +238,10 @@ export function CompanyModal({
           />
         </div>
         <div className="pt-2 flex items-center justify-end gap-3">
-          <button
-            type="button"
-            onClick={onClose}
-            className="px-4 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 cursor-pointer"
-          >
+          <button type="button" onClick={onClose} className={cancelBtnCls}>
             Cancel
           </button>
-          <button
-            type="submit"
-            disabled={saving}
-            className="px-4 py-2 text-sm font-semibold text-white bg-blue-700 rounded-lg hover:bg-blue-800 disabled:opacity-60 cursor-pointer"
-          >
+          <button type="submit" disabled={saving} className={submitBtnCls}>
             {saving ? 'Saving...' : editing ? 'Save Changes' : 'Create Company'}
           </button>
         </div>
@@ -445,18 +441,10 @@ export function ContactModal({
           />
         </div>
         <div className="pt-2 flex items-center justify-end gap-3">
-          <button
-            type="button"
-            onClick={onClose}
-            className="px-4 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 cursor-pointer"
-          >
+          <button type="button" onClick={onClose} className={cancelBtnCls}>
             Cancel
           </button>
-          <button
-            type="submit"
-            disabled={saving}
-            className="px-4 py-2 text-sm font-semibold text-white bg-blue-700 rounded-lg hover:bg-blue-800 disabled:opacity-60 cursor-pointer"
-          >
+          <button type="submit" disabled={saving} className={submitBtnCls}>
             {saving ? 'Saving...' : editing ? 'Save Changes' : 'Create Contact'}
           </button>
         </div>
@@ -667,18 +655,10 @@ export function DealModal({
           />
         </div>
         <div className="pt-2 flex items-center justify-end gap-3">
-          <button
-            type="button"
-            onClick={onClose}
-            className="px-4 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 cursor-pointer"
-          >
+          <button type="button" onClick={onClose} className={cancelBtnCls}>
             Cancel
           </button>
-          <button
-            type="submit"
-            disabled={saving}
-            className="px-4 py-2 text-sm font-semibold text-white bg-blue-700 rounded-lg hover:bg-blue-800 disabled:opacity-60 cursor-pointer"
-          >
+          <button type="submit" disabled={saving} className={submitBtnCls}>
             {saving ? 'Saving...' : editing ? 'Save Changes' : 'Create Deal'}
           </button>
         </div>
@@ -825,7 +805,7 @@ export function TaskModal({
               value={relatedId}
               disabled={relatedType === 'General'}
               onChange={(e) => setRelatedId(e.target.value)}
-              className={`${inputCls} disabled:bg-slate-50 disabled:text-slate-400`}
+              className={`${inputCls} disabled:opacity-45`}
             >
               <option value="">
                 {relatedType === 'General' ? 'None' : `Select ${relatedType}`}
@@ -850,18 +830,10 @@ export function TaskModal({
           />
         </div>
         <div className="pt-2 flex items-center justify-end gap-3">
-          <button
-            type="button"
-            onClick={onClose}
-            className="px-4 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 cursor-pointer"
-          >
+          <button type="button" onClick={onClose} className={cancelBtnCls}>
             Cancel
           </button>
-          <button
-            type="submit"
-            disabled={saving}
-            className="px-4 py-2 text-sm font-semibold text-white bg-blue-700 rounded-lg hover:bg-blue-800 disabled:opacity-60 cursor-pointer"
-          >
+          <button type="submit" disabled={saving} className={submitBtnCls}>
             {saving ? 'Saving...' : editing ? 'Save Changes' : 'Create Task'}
           </button>
         </div>
@@ -950,18 +922,10 @@ export function WorkspaceSettingsModal({
           </select>
         </div>
         <div className="pt-2 flex items-center justify-end gap-3">
-          <button
-            type="button"
-            onClick={onClose}
-            className="px-4 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 cursor-pointer"
-          >
+          <button type="button" onClick={onClose} className={cancelBtnCls}>
             Cancel
           </button>
-          <button
-            type="submit"
-            disabled={saving}
-            className="px-4 py-2 text-sm font-semibold text-white bg-blue-700 rounded-lg hover:bg-blue-800 disabled:opacity-60 cursor-pointer"
-          >
+          <button type="submit" disabled={saving} className={submitBtnCls}>
             {saving ? 'Saving...' : 'Save Settings'}
           </button>
         </div>
