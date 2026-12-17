@@ -1,3 +1,9 @@
+# KME CRM
+
+Customer relationship management workspace for small and medium businesses: deals and pipeline, shared with the other KME apps through one sign-in.
+
+**Live demo:** https://masukundani-png.github.io/CRM/ (sample data in your browser)  
+**Portfolio:** https://masukundani-png.github.io/
 
 ## Live mode with Supabase (real accounts and server storage)
 
