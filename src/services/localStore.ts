@@ -5,6 +5,7 @@ type Row = { id: string } & Record<string, unknown>;
 type Db = Record<CollectionName, Record<string, Row>> & { profile: Row | null };
 
 const KEY = 'kme-crm:v1';
+const SESSION_KEY = 'kme-crm:session';
 const listeners = new Set<() => void>();
 
 const empty = (): Db => ({
@@ -46,6 +47,12 @@ export function subscribe(l: () => void): () => void {
     listeners.delete(l);
     window.removeEventListener('storage', onStorage);
   };
+}
+
+export const hasSession = (): boolean => localStorage.getItem(SESSION_KEY) === '1';
+export function setSession(on: boolean): void {
+  if (on) localStorage.setItem(SESSION_KEY, '1');
+  else localStorage.removeItem(SESSION_KEY);
 }
 
 export type { Db, Row };

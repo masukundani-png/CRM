@@ -4,12 +4,14 @@ import {
   CheckSquare,
   Kanban,
   LayoutDashboard,
+  LogOut,
   Menu,
   Plus,
   Settings,
   Users,
   X,
 } from 'lucide-react';
+import { hasSession, setSession } from './services/localStore';
 import {
   ensureUserProfile,
   LOCAL_UID,
@@ -22,6 +24,7 @@ import {
   type UserWorkspaceProfile,
 } from './services/crmService';
 import type { CrmView, DealStage, TaskRelatedType } from './types/crm';
+import { AuthLanding } from './components/AuthLanding';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { OverviewView } from './components/OverviewView';
 import { PipelineView } from './components/PipelineView';
@@ -86,11 +89,15 @@ function CrmWorkspace() {
   } | null>(null);
 
   useEffect(() => {
-    void ensureUserProfile(LOCAL_UID, 'Workspace Owner').then((prof) => {
-      setProfile(prof);
-      setUser({ uid: LOCAL_UID, email: 'Saved in this browser' });
+    if (hasSession()) {
+      void ensureUserProfile(LOCAL_UID, 'Workspace Owner').then((prof) => {
+        setProfile(prof);
+        setUser({ uid: LOCAL_UID, email: 'Saved in this browser' });
+        setAuthReady(true);
+      });
+    } else {
       setAuthReady(true);
-    });
+    }
   }, []);
 
   const uid = user?.uid ?? null;
@@ -156,7 +163,16 @@ function CrmWorkspace() {
   }
 
   if (!user || !profile) {
-    return null;
+    return (
+      <AuthLanding
+        onEnter={async () => {
+          const prof = await ensureUserProfile(LOCAL_UID, 'Workspace Owner');
+          setSession(true);
+          setProfile(prof);
+          setUser({ uid: LOCAL_UID, email: 'Saved in this browser' });
+        }}
+      />
+    );
   }
 
   const currency = profile.currency;
@@ -270,6 +286,24 @@ function CrmWorkspace() {
               <p className="text-[11px] text-slate-400 truncate">{user.email}</p>
             </div>
           </div>
+          <button
+            type="button"
+            onClick={() => {
+              setSession(false);
+              setUser(null);
+              setProfile(null);
+              setCompanies([]);
+              setContacts([]);
+              setDeals([]);
+              setTasks([]);
+              setActivities([]);
+            }}
+            title="Sign out"
+            aria-label="Sign out"
+            className="p-1.5 text-slate-400 hover:text-white rounded-md hover:bg-slate-800 shrink-0 cursor-pointer"
+          >
+            <LogOut className="w-4 h-4" />
+          </button>
         </div>
       </div>
     </div>
