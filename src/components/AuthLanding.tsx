@@ -113,7 +113,7 @@ export function AuthLanding() {
             {!imgFailed ? (
               <>
                 <img
-                  src="/src/assets/images/futuristic_kme_workspace_1797428622635.jpg"
+                  src={`${import.meta.env.BASE_URL}src/assets/images/futuristic_kme_workspace_1797428622635.jpg`}
                   alt="Futuristic architectural executive office at twilight"
                   referrerPolicy="no-referrer"
                   onError={() => setImgFailed(true)}
