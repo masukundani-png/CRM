@@ -11,7 +11,8 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import { hasSession, setSession } from './services/localStore';
+import { shareWithSuite } from './services/localStore';
+import { getUser, onSessionChange, signOut } from './lib/kmeSuite';
 import {
   ensureUserProfile,
   LOCAL_UID,
@@ -24,7 +25,7 @@ import {
   type UserWorkspaceProfile,
 } from './services/crmService';
 import type { CrmView, DealStage, TaskRelatedType } from './types/crm';
-import { AuthLanding } from './components/AuthLanding';
+import { SuiteSignIn } from './components/SuiteSignIn';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { OverviewView } from './components/OverviewView';
 import { PipelineView } from './components/PipelineView';
@@ -88,16 +89,25 @@ function CrmWorkspace() {
     id: string;
   } | null>(null);
 
+  // One sign-in for every KME app: follow the shared session, including sign-out elsewhere.
   useEffect(() => {
-    if (hasSession()) {
-      void ensureUserProfile(LOCAL_UID, 'Workspace Owner').then((prof) => {
-        setProfile(prof);
-        setUser({ uid: LOCAL_UID, email: 'Saved in this browser' });
+    const sync = () => {
+      const su = getUser();
+      if (su) {
+        void ensureUserProfile(LOCAL_UID, su.name).then((prof) => {
+          setProfile(prof);
+          setUser({ uid: LOCAL_UID, email: su.email });
+          setAuthReady(true);
+          shareWithSuite();
+        });
+      } else {
+        setUser(null);
+        setProfile(null);
         setAuthReady(true);
-      });
-    } else {
-      setAuthReady(true);
-    }
+      }
+    };
+    sync();
+    return onSessionChange(sync);
   }, []);
 
   const uid = user?.uid ?? null;
@@ -164,14 +174,7 @@ function CrmWorkspace() {
 
   if (!user || !profile) {
     return (
-      <AuthLanding
-        onEnter={async () => {
-          const prof = await ensureUserProfile(LOCAL_UID, 'Workspace Owner');
-          setSession(true);
-          setProfile(prof);
-          setUser({ uid: LOCAL_UID, email: 'Saved in this browser' });
-        }}
-      />
+      <SuiteSignIn appName="CRM" onSignedIn={() => undefined} />
     );
   }
 
@@ -289,7 +292,7 @@ function CrmWorkspace() {
           <button
             type="button"
             onClick={() => {
-              setSession(false);
+              signOut();
               setUser(null);
               setProfile(null);
               setCompanies([]);
