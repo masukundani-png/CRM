@@ -18,6 +18,7 @@ import {
   type UserWorkspaceProfile,
 } from '../types/crm';
 import { completeTask, seedSampleSmeDataset } from '../services/crmService';
+import { liveMode } from '../lib/supabase';
 import {
   formatCurrency,
   formatShortDate,
@@ -161,7 +162,7 @@ export function OverviewView({
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-3 shrink-0">
-            {!profile.hasSeededDemo && (
+            {!profile.hasSeededDemo && !liveMode && (
               <button
                 type="button"
                 onClick={handleLoadSample}

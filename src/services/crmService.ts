@@ -1,4 +1,4 @@
-import { mutate, read, subscribe, type CollectionName, type Row } from './localStore';
+import { mutate, read, subscribe, whenLoaded, type CollectionName, type Row } from './localStore';
 import {
   FIELD_LIMITS,
   STAGE_PROBABILITY_DEFAULTS,
@@ -65,6 +65,7 @@ export async function ensureUserProfile(
   uid: string,
   displayName: string,
 ): Promise<UserWorkspaceProfile> {
+  await whenLoaded();
   const existing = read((db) => db.profile);
   if (existing) return existing as unknown as UserWorkspaceProfile;
   const cleanName = clampString(displayName || 'Workspace Owner', FIELD_LIMITS.displayName) || 'Workspace Owner';
@@ -108,8 +109,14 @@ export function subscribeCollection<T>(
 ): () => void {
   const emit = () =>
     onData(read((db) => Object.values(db[collectionName]).slice(0, maxItems)) as unknown as T[]);
-  emit();
-  return subscribe(emit);
+  let active = true;
+  // In live mode, wait for the first load so an empty workspace is not flashed while data is on its way.
+  void whenLoaded().then(() => active && emit());
+  const off = subscribe(() => active && emit());
+  return () => {
+    active = false;
+    off();
+  };
 }
 
 export { LOCAL_UID };

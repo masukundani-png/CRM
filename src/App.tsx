@@ -11,8 +11,8 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import { shareWithSuite } from './services/localStore';
-import { getUser, onSessionChange, signOut } from './lib/kmeSuite';
+import { onSyncError, shareWithSuite, startLive, stopLive } from './services/localStore';
+import { getUser, isReady, onSessionChange, signOut } from './lib/session';
 import {
   ensureUserProfile,
   LOCAL_UID,
@@ -52,6 +52,8 @@ const NAV_ITEMS: { id: CrmView; label: string; icon: typeof LayoutDashboard }[] 
 
 function CrmWorkspace() {
   const [authReady, setAuthReady] = useState(false);
+  const [syncError, setSyncError] = useState<string | null>(null);
+  useEffect(() => onSyncError(setSyncError), []);
   const [user, setUser] = useState<{ uid: string; email: string } | null>(null);
   const [profile, setProfile] = useState<UserWorkspaceProfile | null>(null);
   const [activeView, setActiveView] = useState<CrmView>('overview');
@@ -92,8 +94,10 @@ function CrmWorkspace() {
   // One sign-in for every KME app: follow the shared session, including sign-out elsewhere.
   useEffect(() => {
     const sync = () => {
+      if (!isReady()) return; // live mode: wait for the first session check
       const su = getUser();
       if (su) {
+        startLive();
         void ensureUserProfile(LOCAL_UID, su.name).then((prof) => {
           setProfile(prof);
           setUser({ uid: LOCAL_UID, email: su.email });
@@ -101,6 +105,7 @@ function CrmWorkspace() {
           shareWithSuite();
         });
       } else {
+        stopLive();
         setUser(null);
         setProfile(null);
         setAuthReady(true);
@@ -358,6 +363,9 @@ function CrmWorkspace() {
           </button>
         </header>
 
+        {syncError && (
+          <p role="alert" className="border-b border-rose-500/30 bg-rose-500/10 px-6 py-2 text-sm text-rose-200">Not saved: {syncError}</p>
+        )}
         <main className="flex-1 p-6 max-w-[1440px] w-full mx-auto">
           {activeView === 'overview' && (
             <OverviewView
