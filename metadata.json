@@ -1,5 +1,5 @@
 {
-  "name": "Harborline CRM",
+  "name": "KME CRM",
   "description": "Customer relationship management workspace for small and medium enterprises.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]

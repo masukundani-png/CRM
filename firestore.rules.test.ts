@@ -1,4 +1,4 @@
-// Adversarial Security Test Suite for Harborline CRM Firestore Rules
+// Adversarial Security Test Suite for KME CRM Firestore Rules
 // Verifies that all "Dirty Dozen" payloads fail with PERMISSION_DENIED.
 
 export interface RulesTestCase {

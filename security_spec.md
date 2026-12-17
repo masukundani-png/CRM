@@ -1,4 +1,4 @@
-# Harborline CRM Security Specification
+# KME CRM Security Specification
 
 ## 1. Data Invariants
 
