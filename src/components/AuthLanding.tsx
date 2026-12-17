@@ -1,8 +1,7 @@
 import { useState } from 'react';
 import { ArrowRight, Building2, CheckSquare, Kanban, Users } from 'lucide-react';
-import { signInWithGoogle } from '../firebase';
 
-export function AuthLanding() {
+export function AuthLanding({ onEnter }: { onEnter: () => Promise<void> }) {
   const [signingIn, setSigningIn] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
   const [imgFailed, setImgFailed] = useState(false);
@@ -11,9 +10,9 @@ export function AuthLanding() {
     setSigningIn(true);
     setAuthError(null);
     try {
-      await signInWithGoogle();
+      await onEnter();
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Unable to sign in with Google.';
+      const msg = err instanceof Error ? err.message : 'Unable to open the workspace.';
       setAuthError(msg);
       setSigningIn(false);
     }
@@ -46,7 +45,7 @@ export function AuthLanding() {
             disabled={signingIn}
             className="px-4 py-2 text-sm font-semibold text-slate-950 bg-sky-400 rounded-lg hover:bg-sky-300 disabled:opacity-60 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
-            {signingIn ? 'Connecting...' : 'Sign In'}
+            {signingIn ? 'Opening...' : 'Open Workspace'}
           </button>
         </div>
       </header>
@@ -75,11 +74,11 @@ export function AuthLanding() {
                   disabled={signingIn}
                   className="inline-flex items-center gap-2.5 px-5 py-3 bg-sky-400 text-slate-950 text-sm font-semibold rounded-lg hover:bg-sky-300 disabled:opacity-60 transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-400"
                 >
-                  <span>{signingIn ? 'Opening Google Sign-In...' : 'Continue with Google'}</span>
+                  <span>{signingIn ? 'Opening...' : 'Open Workspace'}</span>
                   <ArrowRight className="w-4 h-4" />
                 </button>
                 <span className="text-xs text-slate-400">
-                  Private per-account workspace · Real-time cloud sync
+                  Data is saved privately in this browser
                 </span>
               </div>
 

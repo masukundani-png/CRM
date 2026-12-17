@@ -1,5 +1,3 @@
-import type { Timestamp } from 'firebase/firestore';
-
 export type CurrencyCode = 'USD' | 'EUR' | 'GBP';
 export type CompanySize = '1-10' | '11-50' | '51-200' | '201+';
 export type ContactStatus = 'Lead' | 'Active' | 'Customer' | 'Inactive';
@@ -40,7 +38,7 @@ export const STAGE_PROBABILITY_DEFAULTS: Record<DealStage, number> = {
   'Closed Lost': 0,
 };
 
-// Synchronized verbatim with firebase-blueprint.json limits
+// Field length limits
 export const FIELD_LIMITS = {
   id: 128,
   displayName: 100,
@@ -74,8 +72,8 @@ export interface UserWorkspaceProfile {
   companyName: string;
   currency: CurrencyCode;
   hasSeededDemo: boolean;
-  createdAt?: Timestamp;
-  updatedAt?: Timestamp;
+  createdAt?: number;
+  updatedAt?: number;
 }
 
 export interface Company {
@@ -89,8 +87,8 @@ export interface Company {
   size: CompanySize;
   annualRevenue: number;
   notes: string;
-  createdAt?: Timestamp;
-  updatedAt?: Timestamp;
+  createdAt?: number;
+  updatedAt?: number;
 }
 
 export interface Contact {
@@ -107,8 +105,8 @@ export interface Contact {
   source: ContactSource;
   lastContactedAt: string;
   notes: string;
-  createdAt?: Timestamp;
-  updatedAt?: Timestamp;
+  createdAt?: number;
+  updatedAt?: number;
 }
 
 export interface Deal {
@@ -126,8 +124,8 @@ export interface Deal {
   expectedCloseDate: string;
   notes: string;
   closedAt: string;
-  createdAt?: Timestamp;
-  updatedAt?: Timestamp;
+  createdAt?: number;
+  updatedAt?: number;
 }
 
 export interface CrmTask {
@@ -141,8 +139,8 @@ export interface CrmTask {
   relatedType: TaskRelatedType;
   relatedId: string;
   relatedName: string;
-  createdAt?: Timestamp;
-  updatedAt?: Timestamp;
+  createdAt?: number;
+  updatedAt?: number;
 }
 
 export interface ActivityLog {
@@ -154,7 +152,7 @@ export interface ActivityLog {
   relatedType: ActivityRelatedType;
   relatedId: string;
   relatedName: string;
-  createdAt?: Timestamp;
+  createdAt?: number;
 }
 
 export type CrmView = 'overview' | 'pipeline' | 'contacts' | 'companies' | 'tasks';

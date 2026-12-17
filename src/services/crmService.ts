@@ -1,19 +1,4 @@
-import {
-  collection,
-  deleteDoc,
-  doc,
-  getDoc,
-  limit,
-  onSnapshot,
-  query,
-  serverTimestamp,
-  setDoc,
-  updateDoc,
-  where,
-  writeBatch,
-  type Unsubscribe,
-} from 'firebase/firestore';
-import { auth, db, handleFirestoreError, OperationType } from '../firebase';
+import { mutate, read, subscribe, type CollectionName, type Row } from './localStore';
 import {
   FIELD_LIMITS,
   STAGE_PROBABILITY_DEFAULTS,
@@ -53,75 +38,81 @@ function createId(prefix: string): string {
   return `${prefix}_${Date.now().toString(36)}_${rand}`;
 }
 
+const now = () => Date.now();
+
+function put(col: CollectionName, id: string, data: Record<string, unknown>): void {
+  mutate((db) => {
+    db[col][id] = { ...data, id };
+  });
+}
+
+function patch(col: CollectionName, id: string, data: Record<string, unknown>): void {
+  mutate((db) => {
+    const cur = db[col][id];
+    if (cur) db[col][id] = { ...cur, ...data };
+  });
+}
+
+function remove(col: CollectionName, id: string): void {
+  mutate((db) => {
+    delete db[col][id];
+  });
+}
+
+const LOCAL_UID = 'local';
+
 export async function ensureUserProfile(
   uid: string,
   displayName: string,
 ): Promise<UserWorkspaceProfile> {
-  const path = `users/${uid}`;
-  const ref = doc(db, 'users', uid);
-  try {
-    const snap = await getDoc(ref);
-    if (snap.exists()) {
-      return { id: snap.id, ...(snap.data() as Omit<UserWorkspaceProfile, 'id'>) };
-    }
-    const cleanName = clampString(displayName || 'Workspace Owner', FIELD_LIMITS.displayName) || 'Workspace Owner';
-    const initial: Omit<UserWorkspaceProfile, 'id' | 'createdAt' | 'updatedAt'> = {
-      ownerId: uid,
-      displayName: cleanName,
-      companyName: 'My Business',
-      currency: 'USD',
-      hasSeededDemo: false,
-    };
-    await setDoc(ref, {
-      ...initial,
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp(),
-    });
-    return { id: uid, ...initial };
-  } catch (error) {
-    handleFirestoreError(error, OperationType.GET, path);
-  }
+  const existing = read((db) => db.profile);
+  if (existing) return existing as unknown as UserWorkspaceProfile;
+  const cleanName = clampString(displayName || 'Workspace Owner', FIELD_LIMITS.displayName) || 'Workspace Owner';
+  const profile = {
+    id: uid,
+    ownerId: uid,
+    displayName: cleanName,
+    companyName: 'My Business',
+    currency: 'USD',
+    hasSeededDemo: false,
+    createdAt: now(),
+    updatedAt: now(),
+  };
+  mutate((db) => {
+    db.profile = profile as Row;
+  });
+  return profile as UserWorkspaceProfile;
 }
 
 export async function updateUserProfileSettings(
-  uid: string,
+  _uid: string,
   updates: { displayName: string; companyName: string; currency: CurrencyCode },
 ): Promise<void> {
-  const path = `users/${uid}`;
-  try {
-    await updateDoc(doc(db, 'users', uid), {
+  mutate((db) => {
+    if (!db.profile) return;
+    db.profile = {
+      ...db.profile,
       displayName: clampString(updates.displayName, FIELD_LIMITS.displayName) || 'Workspace Owner',
       companyName: clampString(updates.companyName, FIELD_LIMITS.companyName) || 'My Business',
       currency: updates.currency,
-      updatedAt: serverTimestamp(),
-    });
-  } catch (error) {
-    handleFirestoreError(error, OperationType.UPDATE, path);
-  }
+      updatedAt: now(),
+    };
+  });
 }
 
 export function subscribeCollection<T>(
-  collectionName: 'companies' | 'contacts' | 'deals' | 'tasks' | 'activities',
-  uid: string,
+  collectionName: CollectionName,
+  _uid: string,
   maxItems: number,
   onData: (items: T[]) => void,
-): Unsubscribe {
-  const q = query(
-    collection(db, collectionName),
-    where('ownerId', '==', uid),
-    limit(maxItems),
-  );
-  return onSnapshot(
-    q,
-    (snapshot) => {
-      const items = snapshot.docs.map((d) => ({ id: d.id, ...(d.data() as object) }) as T);
-      onData(items);
-    },
-    (error) => {
-      handleFirestoreError(error, OperationType.LIST, collectionName);
-    },
-  );
+): () => void {
+  const emit = () =>
+    onData(read((db) => Object.values(db[collectionName]).slice(0, maxItems)) as unknown as T[]);
+  emit();
+  return subscribe(emit);
 }
+
+export { LOCAL_UID };
 
 // Companies
 export interface CompanyInput {
@@ -137,53 +128,38 @@ export interface CompanyInput {
 
 export async function createCompany(uid: string, input: CompanyInput): Promise<string> {
   const id = createId('comp');
-  const path = `companies/${id}`;
-  try {
-    await setDoc(doc(db, 'companies', id), {
-      ownerId: uid,
-      name: clampString(input.name, FIELD_LIMITS.companyName),
-      industry: clampString(input.industry, FIELD_LIMITS.industry),
-      website: clampString(input.website, FIELD_LIMITS.website),
-      phone: clampString(input.phone, FIELD_LIMITS.phone),
-      city: clampString(input.city, FIELD_LIMITS.city),
-      size: input.size,
-      annualRevenue: clampNumber(input.annualRevenue, 0),
-      notes: clampString(input.notes, FIELD_LIMITS.companyNotes),
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp(),
-    });
-    return id;
-  } catch (error) {
-    handleFirestoreError(error, OperationType.CREATE, path);
-  }
+  put('companies', id, {
+    ownerId: uid,
+    name: clampString(input.name, FIELD_LIMITS.companyName),
+    industry: clampString(input.industry, FIELD_LIMITS.industry),
+    website: clampString(input.website, FIELD_LIMITS.website),
+    phone: clampString(input.phone, FIELD_LIMITS.phone),
+    city: clampString(input.city, FIELD_LIMITS.city),
+    size: input.size,
+    annualRevenue: clampNumber(input.annualRevenue, 0),
+    notes: clampString(input.notes, FIELD_LIMITS.companyNotes),
+    createdAt: now(),
+    updatedAt: now(),
+  });
+  return id;
 }
 
 export async function updateCompany(id: string, input: CompanyInput): Promise<void> {
-  const path = `companies/${id}`;
-  try {
-    await updateDoc(doc(db, 'companies', id), {
-      name: clampString(input.name, FIELD_LIMITS.companyName),
-      industry: clampString(input.industry, FIELD_LIMITS.industry),
-      website: clampString(input.website, FIELD_LIMITS.website),
-      phone: clampString(input.phone, FIELD_LIMITS.phone),
-      city: clampString(input.city, FIELD_LIMITS.city),
-      size: input.size,
-      annualRevenue: clampNumber(input.annualRevenue, 0),
-      notes: clampString(input.notes, FIELD_LIMITS.companyNotes),
-      updatedAt: serverTimestamp(),
-    });
-  } catch (error) {
-    handleFirestoreError(error, OperationType.UPDATE, path);
-  }
+  patch('companies', id, {
+    name: clampString(input.name, FIELD_LIMITS.companyName),
+    industry: clampString(input.industry, FIELD_LIMITS.industry),
+    website: clampString(input.website, FIELD_LIMITS.website),
+    phone: clampString(input.phone, FIELD_LIMITS.phone),
+    city: clampString(input.city, FIELD_LIMITS.city),
+    size: input.size,
+    annualRevenue: clampNumber(input.annualRevenue, 0),
+    notes: clampString(input.notes, FIELD_LIMITS.companyNotes),
+    updatedAt: now(),
+  });
 }
 
 export async function deleteCompany(id: string): Promise<void> {
-  const path = `companies/${id}`;
-  try {
-    await deleteDoc(doc(db, 'companies', id));
-  } catch (error) {
-    handleFirestoreError(error, OperationType.DELETE, path);
-  }
+  remove('companies', id);
 }
 
 // Contacts
@@ -203,50 +179,40 @@ export interface ContactInput {
 
 export async function createContact(uid: string, input: ContactInput): Promise<string> {
   const id = createId('cont');
-  const path = `contacts/${id}`;
-  try {
-    await setDoc(doc(db, 'contacts', id), {
-      ownerId: uid,
-      companyId: clampString(input.companyId, FIELD_LIMITS.id),
-      companyName: clampString(input.companyName, FIELD_LIMITS.companyName),
-      firstName: clampString(input.firstName, FIELD_LIMITS.firstName),
-      lastName: clampString(input.lastName, FIELD_LIMITS.lastName),
-      email: clampString(input.email, FIELD_LIMITS.email),
-      phone: clampString(input.phone, FIELD_LIMITS.phone),
-      jobTitle: clampString(input.jobTitle, FIELD_LIMITS.jobTitle),
-      status: input.status,
-      source: input.source,
-      lastContactedAt: clampString(input.lastContactedAt, FIELD_LIMITS.dateStr),
-      notes: clampString(input.notes, FIELD_LIMITS.contactNotes),
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp(),
-    });
-    return id;
-  } catch (error) {
-    handleFirestoreError(error, OperationType.CREATE, path);
-  }
+  put('contacts', id, {
+    ownerId: uid,
+    companyId: clampString(input.companyId, FIELD_LIMITS.id),
+    companyName: clampString(input.companyName, FIELD_LIMITS.companyName),
+    firstName: clampString(input.firstName, FIELD_LIMITS.firstName),
+    lastName: clampString(input.lastName, FIELD_LIMITS.lastName),
+    email: clampString(input.email, FIELD_LIMITS.email),
+    phone: clampString(input.phone, FIELD_LIMITS.phone),
+    jobTitle: clampString(input.jobTitle, FIELD_LIMITS.jobTitle),
+    status: input.status,
+    source: input.source,
+    lastContactedAt: clampString(input.lastContactedAt, FIELD_LIMITS.dateStr),
+    notes: clampString(input.notes, FIELD_LIMITS.contactNotes),
+    createdAt: now(),
+    updatedAt: now(),
+  });
+  return id;
 }
 
 export async function updateContact(id: string, input: ContactInput): Promise<void> {
-  const path = `contacts/${id}`;
-  try {
-    await updateDoc(doc(db, 'contacts', id), {
-      companyId: clampString(input.companyId, FIELD_LIMITS.id),
-      companyName: clampString(input.companyName, FIELD_LIMITS.companyName),
-      firstName: clampString(input.firstName, FIELD_LIMITS.firstName),
-      lastName: clampString(input.lastName, FIELD_LIMITS.lastName),
-      email: clampString(input.email, FIELD_LIMITS.email),
-      phone: clampString(input.phone, FIELD_LIMITS.phone),
-      jobTitle: clampString(input.jobTitle, FIELD_LIMITS.jobTitle),
-      status: input.status,
-      source: input.source,
-      lastContactedAt: clampString(input.lastContactedAt, FIELD_LIMITS.dateStr),
-      notes: clampString(input.notes, FIELD_LIMITS.contactNotes),
-      updatedAt: serverTimestamp(),
-    });
-  } catch (error) {
-    handleFirestoreError(error, OperationType.UPDATE, path);
-  }
+  patch('contacts', id, {
+    companyId: clampString(input.companyId, FIELD_LIMITS.id),
+    companyName: clampString(input.companyName, FIELD_LIMITS.companyName),
+    firstName: clampString(input.firstName, FIELD_LIMITS.firstName),
+    lastName: clampString(input.lastName, FIELD_LIMITS.lastName),
+    email: clampString(input.email, FIELD_LIMITS.email),
+    phone: clampString(input.phone, FIELD_LIMITS.phone),
+    jobTitle: clampString(input.jobTitle, FIELD_LIMITS.jobTitle),
+    status: input.status,
+    source: input.source,
+    lastContactedAt: clampString(input.lastContactedAt, FIELD_LIMITS.dateStr),
+    notes: clampString(input.notes, FIELD_LIMITS.contactNotes),
+    updatedAt: now(),
+  });
 }
 
 export async function markContactTouchpoint(
@@ -254,27 +220,17 @@ export async function markContactTouchpoint(
   status: ContactStatus,
   notes: string,
 ): Promise<void> {
-  const path = `contacts/${id}`;
   const today = new Date().toISOString().slice(0, 10);
-  try {
-    await updateDoc(doc(db, 'contacts', id), {
-      lastContactedAt: today,
-      status,
-      notes: clampString(notes, FIELD_LIMITS.contactNotes),
-      updatedAt: serverTimestamp(),
-    });
-  } catch (error) {
-    handleFirestoreError(error, OperationType.UPDATE, path);
-  }
+  patch('contacts', id, {
+    lastContactedAt: today,
+    status,
+    notes: clampString(notes, FIELD_LIMITS.contactNotes),
+    updatedAt: now(),
+  });
 }
 
 export async function deleteContact(id: string): Promise<void> {
-  const path = `contacts/${id}`;
-  try {
-    await deleteDoc(doc(db, 'contacts', id));
-  } catch (error) {
-    handleFirestoreError(error, OperationType.DELETE, path);
-  }
+  remove('contacts', id);
 }
 
 // Deals
@@ -294,54 +250,44 @@ export interface DealInput {
 
 export async function createDeal(uid: string, input: DealInput): Promise<string> {
   const id = createId('deal');
-  const path = `deals/${id}`;
   const isClosed = input.stage === 'Closed Won' || input.stage === 'Closed Lost';
-  try {
-    await setDoc(doc(db, 'deals', id), {
-      ownerId: uid,
-      title: clampString(input.title, FIELD_LIMITS.dealTitle),
-      companyId: clampString(input.companyId, FIELD_LIMITS.id),
-      companyName: clampString(input.companyName, FIELD_LIMITS.companyName),
-      contactId: clampString(input.contactId, FIELD_LIMITS.id),
-      contactName: clampString(input.contactName, FIELD_LIMITS.companyName),
-      value: clampNumber(input.value, 0),
-      stage: input.stage,
-      probability: clampNumber(input.probability, 0, 100),
-      priority: input.priority,
-      expectedCloseDate: clampString(input.expectedCloseDate, FIELD_LIMITS.dateStr),
-      notes: clampString(input.notes, FIELD_LIMITS.dealNotes),
-      closedAt: isClosed ? new Date().toISOString().slice(0, 10) : '',
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp(),
-    });
-    return id;
-  } catch (error) {
-    handleFirestoreError(error, OperationType.CREATE, path);
-  }
+  put('deals', id, {
+    ownerId: uid,
+    title: clampString(input.title, FIELD_LIMITS.dealTitle),
+    companyId: clampString(input.companyId, FIELD_LIMITS.id),
+    companyName: clampString(input.companyName, FIELD_LIMITS.companyName),
+    contactId: clampString(input.contactId, FIELD_LIMITS.id),
+    contactName: clampString(input.contactName, FIELD_LIMITS.companyName),
+    value: clampNumber(input.value, 0),
+    stage: input.stage,
+    probability: clampNumber(input.probability, 0, 100),
+    priority: input.priority,
+    expectedCloseDate: clampString(input.expectedCloseDate, FIELD_LIMITS.dateStr),
+    notes: clampString(input.notes, FIELD_LIMITS.dealNotes),
+    closedAt: isClosed ? new Date().toISOString().slice(0, 10) : '',
+    createdAt: now(),
+    updatedAt: now(),
+  });
+  return id;
 }
 
 export async function updateDeal(id: string, input: DealInput): Promise<void> {
-  const path = `deals/${id}`;
   const isClosed = input.stage === 'Closed Won' || input.stage === 'Closed Lost';
-  try {
-    await updateDoc(doc(db, 'deals', id), {
-      title: clampString(input.title, FIELD_LIMITS.dealTitle),
-      companyId: clampString(input.companyId, FIELD_LIMITS.id),
-      companyName: clampString(input.companyName, FIELD_LIMITS.companyName),
-      contactId: clampString(input.contactId, FIELD_LIMITS.id),
-      contactName: clampString(input.contactName, FIELD_LIMITS.companyName),
-      value: clampNumber(input.value, 0),
-      stage: input.stage,
-      probability: clampNumber(input.probability, 0, 100),
-      priority: input.priority,
-      expectedCloseDate: clampString(input.expectedCloseDate, FIELD_LIMITS.dateStr),
-      notes: clampString(input.notes, FIELD_LIMITS.dealNotes),
-      closedAt: isClosed ? new Date().toISOString().slice(0, 10) : '',
-      updatedAt: serverTimestamp(),
-    });
-  } catch (error) {
-    handleFirestoreError(error, OperationType.UPDATE, path);
-  }
+  patch('deals', id, {
+    title: clampString(input.title, FIELD_LIMITS.dealTitle),
+    companyId: clampString(input.companyId, FIELD_LIMITS.id),
+    companyName: clampString(input.companyName, FIELD_LIMITS.companyName),
+    contactId: clampString(input.contactId, FIELD_LIMITS.id),
+    contactName: clampString(input.contactName, FIELD_LIMITS.companyName),
+    value: clampNumber(input.value, 0),
+    stage: input.stage,
+    probability: clampNumber(input.probability, 0, 100),
+    priority: input.priority,
+    expectedCloseDate: clampString(input.expectedCloseDate, FIELD_LIMITS.dateStr),
+    notes: clampString(input.notes, FIELD_LIMITS.dealNotes),
+    closedAt: isClosed ? new Date().toISOString().slice(0, 10) : '',
+    updatedAt: now(),
+  });
 }
 
 export async function moveDealStage(
@@ -349,18 +295,16 @@ export async function moveDealStage(
   deal: Deal,
   nextStage: DealStage,
 ): Promise<void> {
-  const path = `deals/${deal.id}`;
   const nextProbability = STAGE_PROBABILITY_DEFAULTS[nextStage];
   const isClosed = nextStage === 'Closed Won' || nextStage === 'Closed Lost';
-  const batch = writeBatch(db);
-  batch.update(doc(db, 'deals', deal.id), {
+  patch('deals', deal.id, {
     stage: nextStage,
     probability: nextProbability,
     closedAt: isClosed ? new Date().toISOString().slice(0, 10) : '',
-    updatedAt: serverTimestamp(),
+    updatedAt: now(),
   });
   const activityId = createId('act');
-  batch.set(doc(db, 'activities', activityId), {
+  put('activities', activityId, {
     ownerId: uid,
     type: 'StageChange' as ActivityType,
     summary: `Moved deal from ${deal.stage} to ${nextStage}`,
@@ -368,22 +312,12 @@ export async function moveDealStage(
     relatedType: 'Deal' as ActivityRelatedType,
     relatedId: deal.id,
     relatedName: clampString(deal.title, FIELD_LIMITS.relatedName),
-    createdAt: serverTimestamp(),
+    createdAt: now(),
   });
-  try {
-    await batch.commit();
-  } catch (error) {
-    handleFirestoreError(error, OperationType.UPDATE, path);
-  }
 }
 
 export async function deleteDeal(id: string): Promise<void> {
-  const path = `deals/${id}`;
-  try {
-    await deleteDoc(doc(db, 'deals', id));
-  } catch (error) {
-    handleFirestoreError(error, OperationType.DELETE, path);
-  }
+  remove('deals', id);
 }
 
 // Tasks
@@ -400,65 +334,45 @@ export interface TaskInput {
 
 export async function createTask(uid: string, input: TaskInput): Promise<string> {
   const id = createId('task');
-  const path = `tasks/${id}`;
-  try {
-    await setDoc(doc(db, 'tasks', id), {
-      ownerId: uid,
-      title: clampString(input.title, FIELD_LIMITS.taskTitle),
-      description: clampString(input.description, FIELD_LIMITS.taskDescription),
-      dueDate: clampString(input.dueDate, FIELD_LIMITS.dateStr),
-      priority: input.priority,
-      status: input.status,
-      relatedType: input.relatedType,
-      relatedId: input.relatedType === 'General' ? '' : clampString(input.relatedId, FIELD_LIMITS.id),
-      relatedName: input.relatedType === 'General' ? '' : clampString(input.relatedName, FIELD_LIMITS.relatedName),
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp(),
-    });
-    return id;
-  } catch (error) {
-    handleFirestoreError(error, OperationType.CREATE, path);
-  }
+  put('tasks', id, {
+    ownerId: uid,
+    title: clampString(input.title, FIELD_LIMITS.taskTitle),
+    description: clampString(input.description, FIELD_LIMITS.taskDescription),
+    dueDate: clampString(input.dueDate, FIELD_LIMITS.dateStr),
+    priority: input.priority,
+    status: input.status,
+    relatedType: input.relatedType,
+    relatedId: input.relatedType === 'General' ? '' : clampString(input.relatedId, FIELD_LIMITS.id),
+    relatedName: input.relatedType === 'General' ? '' : clampString(input.relatedName, FIELD_LIMITS.relatedName),
+    createdAt: now(),
+    updatedAt: now(),
+  });
+  return id;
 }
 
 export async function updateTask(id: string, input: TaskInput): Promise<void> {
-  const path = `tasks/${id}`;
-  try {
-    await updateDoc(doc(db, 'tasks', id), {
-      title: clampString(input.title, FIELD_LIMITS.taskTitle),
-      description: clampString(input.description, FIELD_LIMITS.taskDescription),
-      dueDate: clampString(input.dueDate, FIELD_LIMITS.dateStr),
-      priority: input.priority,
-      status: input.status,
-      relatedType: input.relatedType,
-      relatedId: input.relatedType === 'General' ? '' : clampString(input.relatedId, FIELD_LIMITS.id),
-      relatedName: input.relatedType === 'General' ? '' : clampString(input.relatedName, FIELD_LIMITS.relatedName),
-      updatedAt: serverTimestamp(),
-    });
-  } catch (error) {
-    handleFirestoreError(error, OperationType.UPDATE, path);
-  }
+  patch('tasks', id, {
+    title: clampString(input.title, FIELD_LIMITS.taskTitle),
+    description: clampString(input.description, FIELD_LIMITS.taskDescription),
+    dueDate: clampString(input.dueDate, FIELD_LIMITS.dateStr),
+    priority: input.priority,
+    status: input.status,
+    relatedType: input.relatedType,
+    relatedId: input.relatedType === 'General' ? '' : clampString(input.relatedId, FIELD_LIMITS.id),
+    relatedName: input.relatedType === 'General' ? '' : clampString(input.relatedName, FIELD_LIMITS.relatedName),
+    updatedAt: now(),
+  });
 }
 
 export async function completeTask(id: string): Promise<void> {
-  const path = `tasks/${id}`;
-  try {
-    await updateDoc(doc(db, 'tasks', id), {
-      status: 'Completed',
-      updatedAt: serverTimestamp(),
-    });
-  } catch (error) {
-    handleFirestoreError(error, OperationType.UPDATE, path);
-  }
+  patch('tasks', id, {
+    status: 'Completed',
+    updatedAt: now(),
+  });
 }
 
 export async function deleteTask(id: string): Promise<void> {
-  const path = `tasks/${id}`;
-  try {
-    await deleteDoc(doc(db, 'tasks', id));
-  } catch (error) {
-    handleFirestoreError(error, OperationType.DELETE, path);
-  }
+  remove('tasks', id);
 }
 
 // Activities
@@ -473,38 +387,25 @@ export interface ActivityInput {
 
 export async function logActivity(uid: string, input: ActivityInput): Promise<string> {
   const id = createId('act');
-  const path = `activities/${id}`;
-  try {
-    await setDoc(doc(db, 'activities', id), {
-      ownerId: uid,
-      type: input.type,
-      summary: clampString(input.summary, FIELD_LIMITS.activitySummary),
-      details: clampString(input.details, FIELD_LIMITS.activityDetails),
-      relatedType: input.relatedType,
-      relatedId: clampString(input.relatedId, FIELD_LIMITS.id),
-      relatedName: clampString(input.relatedName, FIELD_LIMITS.relatedName),
-      createdAt: serverTimestamp(),
-    });
-    return id;
-  } catch (error) {
-    handleFirestoreError(error, OperationType.CREATE, path);
-  }
+  put('activities', id, {
+    ownerId: uid,
+    type: input.type,
+    summary: clampString(input.summary, FIELD_LIMITS.activitySummary),
+    details: clampString(input.details, FIELD_LIMITS.activityDetails),
+    relatedType: input.relatedType,
+    relatedId: clampString(input.relatedId, FIELD_LIMITS.id),
+    relatedName: clampString(input.relatedName, FIELD_LIMITS.relatedName),
+    createdAt: now(),
+  });
+  return id;
 }
 
 export async function deleteActivity(id: string): Promise<void> {
-  const path = `activities/${id}`;
-  try {
-    await deleteDoc(doc(db, 'activities', id));
-  } catch (error) {
-    handleFirestoreError(error, OperationType.DELETE, path);
-  }
+  remove('activities', id);
 }
 
 // Explicit one-time sample SME dataset loader (<= 10 batched docs)
 export async function seedSampleSmeDataset(uid: string): Promise<void> {
-  const currentUid = auth.currentUser?.uid;
-  if (!currentUid || currentUid !== uid) return;
-
   const today = new Date();
   const addDays = (days: number) => {
     const d = new Date(today);
@@ -522,9 +423,8 @@ export async function seedSampleSmeDataset(uid: string): Promise<void> {
   const task1Id = createId('task');
   const task2Id = createId('task');
 
-  const batch = writeBatch(db);
 
-  batch.set(doc(db, 'companies', comp1Id), {
+  put('companies', comp1Id, {
     ownerId: uid,
     name: 'Northbridge Logistics Ltd',
     industry: 'Freight & Supply Chain',
@@ -534,11 +434,11 @@ export async function seedSampleSmeDataset(uid: string): Promise<void> {
     size: '51-200',
     annualRevenue: 6400000,
     notes: 'Regional cold-chain distributor evaluating annual fleet software and dispatch automation.',
-    createdAt: serverTimestamp(),
-    updatedAt: serverTimestamp(),
+    createdAt: now(),
+    updatedAt: now(),
   });
 
-  batch.set(doc(db, 'companies', comp2Id), {
+  put('companies', comp2Id, {
     ownerId: uid,
     name: 'Alder & Stone Architecture',
     industry: 'Commercial Design',
@@ -548,11 +448,11 @@ export async function seedSampleSmeDataset(uid: string): Promise<void> {
     size: '11-50',
     annualRevenue: 2850000,
     notes: 'Boutique studio expanding into multi-site hospitality retrofits.',
-    createdAt: serverTimestamp(),
-    updatedAt: serverTimestamp(),
+    createdAt: now(),
+    updatedAt: now(),
   });
 
-  batch.set(doc(db, 'contacts', cont1Id), {
+  put('contacts', cont1Id, {
     ownerId: uid,
     companyId: comp1Id,
     companyName: 'Northbridge Logistics Ltd',
@@ -565,11 +465,11 @@ export async function seedSampleSmeDataset(uid: string): Promise<void> {
     source: 'Referral',
     lastContactedAt: addDays(-2),
     notes: 'Primary champion for Q1 rollout. Prefers concise ROI summaries before board review.',
-    createdAt: serverTimestamp(),
-    updatedAt: serverTimestamp(),
+    createdAt: now(),
+    updatedAt: now(),
   });
 
-  batch.set(doc(db, 'contacts', cont2Id), {
+  put('contacts', cont2Id, {
     ownerId: uid,
     companyId: comp2Id,
     companyName: 'Alder & Stone Architecture',
@@ -582,11 +482,11 @@ export async function seedSampleSmeDataset(uid: string): Promise<void> {
     source: 'Inbound',
     lastContactedAt: addDays(-5),
     notes: 'Signed initial retainer; interested in adding 12 contractor seats next quarter.',
-    createdAt: serverTimestamp(),
-    updatedAt: serverTimestamp(),
+    createdAt: now(),
+    updatedAt: now(),
   });
 
-  batch.set(doc(db, 'deals', deal1Id), {
+  put('deals', deal1Id, {
     ownerId: uid,
     title: 'Annual Fleet Telemetry Rollout',
     companyId: comp1Id,
@@ -600,11 +500,11 @@ export async function seedSampleSmeDataset(uid: string): Promise<void> {
     expectedCloseDate: addDays(12),
     notes: 'Procurement reviewing SLA redlines. Legal sign-off targeted for Friday.',
     closedAt: '',
-    createdAt: serverTimestamp(),
-    updatedAt: serverTimestamp(),
+    createdAt: now(),
+    updatedAt: now(),
   });
 
-  batch.set(doc(db, 'deals', deal2Id), {
+  put('deals', deal2Id, {
     ownerId: uid,
     title: 'Studio Project Portal Expansion',
     companyId: comp2Id,
@@ -618,11 +518,11 @@ export async function seedSampleSmeDataset(uid: string): Promise<void> {
     expectedCloseDate: addDays(21),
     notes: 'Proposal sent with tiered per-seat pricing for 12 external contractors.',
     closedAt: '',
-    createdAt: serverTimestamp(),
-    updatedAt: serverTimestamp(),
+    createdAt: now(),
+    updatedAt: now(),
   });
 
-  batch.set(doc(db, 'deals', deal3Id), {
+  put('deals', deal3Id, {
     ownerId: uid,
     title: 'Q4 Warehouse Onboarding Retainer',
     companyId: comp1Id,
@@ -636,11 +536,11 @@ export async function seedSampleSmeDataset(uid: string): Promise<void> {
     expectedCloseDate: addDays(-7),
     notes: 'Completed kickoff workshop and billed initial milestone.',
     closedAt: addDays(-7),
-    createdAt: serverTimestamp(),
-    updatedAt: serverTimestamp(),
+    createdAt: now(),
+    updatedAt: now(),
   });
 
-  batch.set(doc(db, 'tasks', task1Id), {
+  put('tasks', task1Id, {
     ownerId: uid,
     title: 'Send revised SLA addendum to Claire Hendricks',
     description: 'Confirm 99.9% uptime clause and quarterly billing schedule.',
@@ -650,11 +550,11 @@ export async function seedSampleSmeDataset(uid: string): Promise<void> {
     relatedType: 'Deal',
     relatedId: deal1Id,
     relatedName: 'Annual Fleet Telemetry Rollout',
-    createdAt: serverTimestamp(),
-    updatedAt: serverTimestamp(),
+    createdAt: now(),
+    updatedAt: now(),
   });
 
-  batch.set(doc(db, 'tasks', task2Id), {
+  put('tasks', task2Id, {
     ownerId: uid,
     title: 'Follow up with Marcus on contractor seat count',
     description: 'Check if Portland studio needs inclusion in phase two.',
@@ -664,20 +564,14 @@ export async function seedSampleSmeDataset(uid: string): Promise<void> {
     relatedType: 'Contact',
     relatedId: cont2Id,
     relatedName: 'Marcus Velez',
-    createdAt: serverTimestamp(),
-    updatedAt: serverTimestamp(),
+    createdAt: now(),
+    updatedAt: now(),
   });
 
-  batch.update(doc(db, 'users', uid), {
-    hasSeededDemo: true,
-    updatedAt: serverTimestamp(),
+  mutate((db) => {
+    if (db.profile) db.profile = { ...db.profile, hasSeededDemo: true, updatedAt: now() };
   });
 
-  try {
-    await batch.commit();
-  } catch (error) {
-    handleFirestoreError(error, OperationType.WRITE, 'batch_seed');
-  }
 }
 
 export type { Company, Contact, Deal, CrmTask, ActivityLog, UserWorkspaceProfile };

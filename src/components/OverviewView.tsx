@@ -112,7 +112,7 @@ export function OverviewView({
   const recentActivities = useMemo(() => {
     return activities
       .slice()
-      .sort((a, b) => (b.createdAt?.toMillis?.() ?? 0) - (a.createdAt?.toMillis?.() ?? 0))
+      .sort((a, b) => (b.createdAt ?? 0) - (a.createdAt ?? 0))
       .slice(0, 6);
   }, [activities]);
 

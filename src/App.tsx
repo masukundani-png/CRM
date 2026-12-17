@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState } from 'react';
-import { onAuthStateChanged, type User } from 'firebase/auth';
 import {
   Building2,
   CheckSquare,
@@ -12,9 +11,10 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import { auth, signOutUser } from './firebase';
+import { hasSession, setSession } from './services/localStore';
 import {
   ensureUserProfile,
+  LOCAL_UID,
   subscribeCollection,
   type ActivityLog,
   type Company,
@@ -51,7 +51,7 @@ const NAV_ITEMS: { id: CrmView; label: string; icon: typeof LayoutDashboard }[] 
 
 function CrmWorkspace() {
   const [authReady, setAuthReady] = useState(false);
-  const [user, setUser] = useState<User | null>(null);
+  const [user, setUser] = useState<{ uid: string; email: string } | null>(null);
   const [profile, setProfile] = useState<UserWorkspaceProfile | null>(null);
   const [activeView, setActiveView] = useState<CrmView>('overview');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -89,25 +89,15 @@ function CrmWorkspace() {
   } | null>(null);
 
   useEffect(() => {
-    const unsub = onAuthStateChanged(auth, async (nextUser) => {
-      setUser(nextUser);
-      if (nextUser) {
-        const prof = await ensureUserProfile(
-          nextUser.uid,
-          nextUser.displayName || nextUser.email?.split('@')[0] || 'Owner',
-        );
+    if (hasSession()) {
+      void ensureUserProfile(LOCAL_UID, 'Workspace Owner').then((prof) => {
         setProfile(prof);
-      } else {
-        setProfile(null);
-        setCompanies([]);
-        setContacts([]);
-        setDeals([]);
-        setTasks([]);
-        setActivities([]);
-      }
+        setUser({ uid: LOCAL_UID, email: 'Saved in this browser' });
+        setAuthReady(true);
+      });
+    } else {
       setAuthReady(true);
-    });
-    return unsub;
+    }
   }, []);
 
   const uid = user?.uid ?? null;
@@ -173,7 +163,16 @@ function CrmWorkspace() {
   }
 
   if (!user || !profile) {
-    return <AuthLanding />;
+    return (
+      <AuthLanding
+        onEnter={async () => {
+          const prof = await ensureUserProfile(LOCAL_UID, 'Workspace Owner');
+          setSession(true);
+          setProfile(prof);
+          setUser({ uid: LOCAL_UID, email: 'Saved in this browser' });
+        }}
+      />
+    );
   }
 
   const currency = profile.currency;
@@ -289,7 +288,16 @@ function CrmWorkspace() {
           </div>
           <button
             type="button"
-            onClick={() => void signOutUser()}
+            onClick={() => {
+              setSession(false);
+              setUser(null);
+              setProfile(null);
+              setCompanies([]);
+              setContacts([]);
+              setDeals([]);
+              setTasks([]);
+              setActivities([]);
+            }}
             title="Sign out"
             aria-label="Sign out"
             className="p-1.5 text-slate-400 hover:text-white rounded-md hover:bg-slate-800 shrink-0 cursor-pointer"

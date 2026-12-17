@@ -88,7 +88,7 @@ export function RecordDrawer({
   const relatedActivities = useMemo(() => {
     return activities
       .filter((a) => a.relatedType === recordType && a.relatedId === recordId)
-      .sort((a, b) => (b.createdAt?.toMillis?.() ?? 0) - (a.createdAt?.toMillis?.() ?? 0));
+      .sort((a, b) => (b.createdAt ?? 0) - (a.createdAt ?? 0));
   }, [activities, recordType, recordId]);
 
   const relatedTasks = useMemo(() => {

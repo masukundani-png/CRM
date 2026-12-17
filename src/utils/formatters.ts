@@ -1,4 +1,3 @@
-import type { Timestamp } from 'firebase/firestore';
 import type { CurrencyCode } from '../types/crm';
 
 export function formatCurrency(amount: number, currency: CurrencyCode = 'USD'): string {
@@ -21,14 +20,14 @@ export function formatShortDate(dateStr?: string | null): string {
   }).format(parsed);
 }
 
-export function formatTimestamp(ts?: Timestamp | null): string {
-  if (!ts || typeof ts.toDate !== 'function') return 'Just now';
+export function formatTimestamp(ts?: number | null): string {
+  if (!ts) return 'Just now';
   return new Intl.DateTimeFormat('en-US', {
     month: 'short',
     day: 'numeric',
     hour: 'numeric',
     minute: '2-digit',
-  }).format(ts.toDate());
+  }).format(new Date(ts));
 }
 
 export function getInitials(name: string): string {
